@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -31,6 +31,8 @@ jobs:
           unzip -q build-webdav-android-app.zip -d project
           rm -rf project/android/.gradle project/android/app/build project/android/capacitor-cordova-android-plugins/build
           rm -f project/android/local.properties
+          # The source archive omits the original splash bitmap; supply a plain background.
+          printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#ffffff"/></shape>' > project/android/app/src/main/res/drawable/splash.xml
           cd project
           npm install --no-audit --no-fund
       - name: Build static UI and sync Capacitor
