@@ -33,6 +33,8 @@ jobs:
           rm -f project/android/local.properties
           # The source archive omits the original splash bitmap; supply a plain background.
           printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#ffffff"/></shape>' > project/android/app/src/main/res/drawable/splash.xml
+          # The archived launcher foreground bitmap is also missing; use the supplied vector.
+          sed -i 's|@mipmap/ic_launcher_foreground|@drawable/ic_launcher_foreground|g' project/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml
           cd project
           npm install --no-audit --no-fund
       - name: Build static UI and sync Capacitor
