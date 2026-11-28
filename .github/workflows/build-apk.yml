@@ -1,0 +1,61 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - arena/0f7aec42-app
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Unpack source and install dependencies
+        run: |
+          mkdir project
+          unzip -q build-webdav-android-app.zip -d project
+          rm -rf project/android/.gradle project/android/app/build project/android/capacitor-cordova-android-plugins/build
+          rm -f project/android/local.properties
+          cd project
+          npm install --no-audit --no-fund
+      - name: Build static UI and sync Capacitor
+        working-directory: project
+        run: |
+          mv src/app/api "$RUNNER_TEMP/api"
+          BUILD_TARGET=static npx next build
+          mv "$RUNNER_TEMP/api" src/app/api
+          rm -rf out/downloads
+          npx cap sync android
+      - name: Install Android SDK components
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Generate a temporary signing key and build APK
+        working-directory: project/android
+        run: |
+          keytool -genkeypair -keystore webdav-release.keystore -alias webdav \
+            -storepass webdav123456 -keypass webdav123456 -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname 'CN=WebDAV Manager'
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/WebDAV-Manager.apk"
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebDAV-Manager
+          path: WebDAV-Manager.apk
+          if-no-files-found: error
+          retention-days: 1
