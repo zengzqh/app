@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,7 +50,16 @@ jobs:
           keytool -genkeypair -keystore webdav-release.keystore -alias webdav \
             -storepass webdav123456 -keypass webdav123456 -keyalg RSA -keysize 2048 \
             -validity 10000 -dname 'CN=WebDAV Manager'
-          gradle --no-daemon assembleRelease
+          set +e
+          gradle --no-daemon assembleRelease > "$RUNNER_TEMP/gradle.log" 2>&1
+          result=$?
+          set -e
+          cat "$RUNNER_TEMP/gradle.log"
+          if [ "$result" -ne 0 ]; then
+            message=$(tail -100 "$RUNNER_TEMP/gradle.log" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/\r/%0D/g')
+            echo "::error::$message"
+            exit "$result"
+          fi
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/WebDAV-Manager.apk"
       - name: Upload APK
         uses: actions/upload-artifact@v4
