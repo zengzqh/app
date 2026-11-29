@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   push:
     branches:
-      - arena/0f7aec42-app
+      - arena/405887f1-app
   workflow_dispatch:
 
 permissions:
