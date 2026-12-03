@@ -26,18 +26,21 @@ jobs:
           path = 'executable/WebDAV-Manager-Windows.exe'
           data = open(path, 'rb').read()
           print('EXE size:', len(data), flush=True)
-          req = urllib.request.Request(
-              'https://api.github.com/repos/' + os.environ['REPO'] + '/git/blobs',
-              data=json.dumps({'content': base64.b64encode(data).decode('ascii'), 'encoding': 'base64'}).encode(),
-              headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'},
-              method='POST')
-          try:
-              with urllib.request.urlopen(req, timeout=300) as response:
-                  blob = json.load(response)
-              print('::notice title=Executable blob::' + blob['sha'])
-          except Exception as exc:
-              print('::error::' + str(exc))
-              if hasattr(exc, 'read'): print('::error::' + exc.read().decode()[:1000])
-              print('::error::EXE size ' + str(len(data)))
-              raise
+          import hashlib
+          print('::notice title=Executable SHA256::' + hashlib.sha256(data).hexdigest())
+          for index, offset in enumerate(range(0, len(data), 8 * 1024 * 1024)):
+              chunk = data[offset:offset + 8 * 1024 * 1024]
+              req = urllib.request.Request(
+                  'https://api.github.com/repos/' + os.environ['REPO'] + '/git/blobs',
+                  data=json.dumps({'content': base64.b64encode(chunk).decode('ascii'), 'encoding': 'base64'}).encode(),
+                  headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'},
+                  method='POST')
+              try:
+                  with urllib.request.urlopen(req, timeout=300) as response:
+                      blob = json.load(response)
+                  print('::notice title=Executable part ' + str(index) + '::' + blob['sha'])
+              except Exception as exc:
+                  print('::error::' + str(exc))
+                  if hasattr(exc, 'read'): print('::error::' + exc.read().decode()[:1000])
+                  raise
           PY
