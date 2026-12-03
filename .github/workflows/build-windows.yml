@@ -1,0 +1,77 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [arena/0f7aec42-app]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/build-windows.yml'
+      - 'build-webdav-android-app.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Extract project
+        shell: pwsh
+        run: |
+          Expand-Archive build-webdav-android-app.zip -DestinationPath project
+          Copy-Item windows/prepare.cjs project/prepare.cjs
+          Copy-Item windows/main.cjs project/main.cjs
+          Copy-Item windows/preload.cjs project/preload.cjs
+      - name: Install dependencies and build interface
+        working-directory: project
+        shell: pwsh
+        run: |
+          npm install --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node prepare.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Move-Item src/app/api "$env:RUNNER_TEMP/api"
+          $env:BUILD_TARGET = 'static'
+          npx next build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path out/downloads) { Remove-Item out/downloads -Recurse -Force }
+      - name: Build portable Windows application
+        working-directory: project
+        shell: pwsh
+        run: |
+          npm install --no-save --no-audit --no-fund electron@35.7.5 electron-builder@26.0.12
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          @'
+          {"name":"webdav-manager","version":"1.0.0","description":"WebDAV Manager for Windows","author":"WebDAV Manager","main":"main.cjs"}
+          '@ | Set-Content -Encoding utf8 package.json
+          @'
+          appId: com.webdav.manager.desktop
+          productName: WebDAV Manager
+          directories:
+            output: release
+          files:
+            - main.cjs
+            - preload.cjs
+            - out/**/*
+          win:
+            target:
+              - target: portable
+                arch: [x64]
+            signAndEditExecutable: false
+          portable:
+            artifactName: WebDAV-Manager-Windows.exe
+          '@ | Set-Content -Encoding utf8 electron-builder.yml
+          npx electron-builder --win portable --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WebDAV-Manager-Windows
+          path: project/release/WebDAV-Manager-Windows.exe
+          if-no-files-found: error
+          retention-days: 7
