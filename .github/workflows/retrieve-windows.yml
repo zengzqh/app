@@ -31,7 +31,13 @@ jobs:
               data=json.dumps({'content': base64.b64encode(data).decode('ascii'), 'encoding': 'base64'}).encode(),
               headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'},
               method='POST')
-          with urllib.request.urlopen(req, timeout=300) as response:
-              blob = json.load(response)
-          print('::notice title=Executable blob::' + blob['sha'])
+          try:
+              with urllib.request.urlopen(req, timeout=300) as response:
+                  blob = json.load(response)
+              print('::notice title=Executable blob::' + blob['sha'])
+          except Exception as exc:
+              print('::error::' + str(exc))
+              if hasattr(exc, 'read'): print('::error::' + exc.read().decode()[:1000])
+              print('::error::EXE size ' + str(len(data)))
+              raise
           PY
